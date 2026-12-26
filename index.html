@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lucky Draw Spin Wheel</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        text-align: center;
+        margin-top: 30px;
+    }
+    .wheel-container {
+        position: relative;
+        width: min(1100px, 95vw);
+        height: min(1100px, 95vw);
+        margin: 20px auto;
+    }
+    #pointer {
+        position: absolute;
+        top: -18px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 0;
+        height: 0;
+        border-left: 18px solid transparent;
+        border-right: 18px solid transparent;
+        border-top: 34px solid #d63031;
+        z-index: 10;
+        filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+    }
+    #wheel {
+        width: 100%;
+        height: 100%;
+        display: block;
+        border-radius: 50%;
+        border: 12px solid #444;
+        box-sizing: border-box;
+        transition: transform 6s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+    }
+    #result {
+        font-size: 60px;
+        margin-top: 24px;
+        font-weight: bold;
+    }
+    button {
+        padding: 22px 64px;
+        font-size: 28px;
+        font-weight: bold;
+        border-radius: 10px;
+        cursor: pointer;
+    }
+    button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+</style>
+</head>
+<body>
+
+<h1>Lucky Draw Spin Wheel</h1>
+
+<div class="wheel-container">
+    <div id="pointer"></div>
+    <canvas id="wheel"></canvas>
+</div>
+<br>
+<button id="spinBtn" onclick="spinWheel()">SPIN</button>
+
+<div id="result"></div>
+
+<script>
+const TOTAL_SLICES = 350;
+
+function getSliceColor(index) {
+    // Golden-angle hue stepping gives all 350 slices unique colors with strong neighbor contrast
+    const hue = (index * 137.507764) % 360;
+    const saturation = 72 + (index % 3) * 8; // 72%, 80%, 88%
+    const lightness = 64 + (index % 4) * 6;  // 64%, 70%, 76%, 82%
+    return `hsl(${hue.toFixed(2)}, ${saturation}%, ${lightness}%)`;
+}
+
+let currentRotation = 0;
+let isSpinning = false;
+
+function drawWheel() {
+    const canvas = document.getElementById("wheel");
+    const size = 1100;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const radius = size / 2 - 2;
+    const sliceAngle = (2 * Math.PI) / TOTAL_SLICES;
+
+    for (let i = 0; i < TOTAL_SLICES; i++) {
+        const startAngle = i * sliceAngle - Math.PI / 2;
+        const endAngle = startAngle + sliceAngle;
+
+        // Draw slice
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = getSliceColor(i);
+        ctx.fill();
+
+        // Thin divider line
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.2)";
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+
+        // Draw slice number radially near the outer rim
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + sliceAngle / 2);
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#2d3436";
+        ctx.font = "bold 10px Arial, sans-serif";
+        ctx.fillText(String(i + 1), radius - 8, 0);
+        ctx.restore();
+    }
+
+    // Center cap so converging lines stay neat
+    ctx.beginPath();
+    ctx.arc(cx, cy, 56, 0, 2 * Math.PI);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#444";
+    ctx.stroke();
+}
+
+function spinWheel() {
+    if (isSpinning) return;
+
+    const wheel = document.getElementById("wheel");
+    const resultBox = document.getElementById("result");
+    const spinBtn = document.getElementById("spinBtn");
+
+    isSpinning = true;
+    spinBtn.disabled = true;
+    resultBox.textContent = "";
+
+    // Generate random number 1–350
+    const luckyNumber = Math.floor(Math.random() * TOTAL_SLICES) + 1;
+    const luckyIndex = luckyNumber - 1;
+    const sliceDeg = 360 / TOTAL_SLICES;
+
+    // Align the chosen slice under the top pointer (12 o'clock)
+    const targetMod = (360 - ((luckyIndex + 0.5) * sliceDeg) % 360) % 360;
+    const currentMod = ((currentRotation % 360) + 360) % 360;
+    const delta = (targetMod - currentMod + 360) % 360;
+
+    currentRotation += 360 * 15 + delta;
+    wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+    // Show result after spin ends
+    setTimeout(() => {
+        resultBox.textContent = "Lucky Number: " + luckyNumber;
+        isSpinning = false;
+        spinBtn.disabled = false;
+    }, 9000);
+}
+
+drawWheel();
+</script>
+
+</body>
+</html>
