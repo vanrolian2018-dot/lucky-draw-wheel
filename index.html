@@ -202,9 +202,14 @@
         transition: background 0.15s ease, border-color 0.15s ease;
     }
 
-    .secondary-btn:hover {
+    .secondary-btn:hover:not(:disabled) {
         background: rgba(30, 41, 74, 0.95);
         border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .secondary-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
     }
 
     .result-card {
@@ -284,6 +289,9 @@
         flex-wrap: wrap;
         justify-content: center;
         gap: 8px;
+        max-height: 180px;
+        overflow-y: auto;
+        padding: 4px;
     }
 
     .history-pill {
@@ -309,9 +317,9 @@
 
 <div class="app">
     <div class="header">
-        <div class="badge">Official Lucky Draw &bull; 1 &ndash; 350</div>
+        <div class="badge">Official Lucky Draw &bull; <span id="remainingCount">350</span> / 350 Remaining</div>
         <h1>Lucky Draw Spin Wheel</h1>
-        <p class="subtitle">Press SPIN to randomly draw a winning number from 1 to 350</p>
+        <p class="subtitle">Numbers 1&ndash;350 are shuffled randomly &bull; Winning numbers are eliminated each round</p>
     </div>
 
     <div class="wheel-stage">
@@ -339,6 +347,7 @@
     <div class="controls">
         <button id="spinBtn" onclick="spinWheel()">SPIN</button>
         <button id="soundBtn" class="secondary-btn" type="button" onclick="toggleSound()">Sound: ON</button>
+        <button id="resetBtn" class="secondary-btn" type="button" onclick="resetWheel()">Reset</button>
     </div>
 
     <div id="resultCard" class="result-card">
@@ -347,7 +356,7 @@
     </div>
 
     <div id="historyWrap" class="history-wrap">
-        <div class="history-title">Recent Draws</div>
+        <div id="historyTitle" class="history-title">Eliminated Numbers (0 / 350)</div>
         <div id="historyList" class="history-list"></div>
     </div>
 </div>
@@ -361,7 +370,18 @@ let currentRotation = 0;
 let isSpinning = false;
 let soundEnabled = true;
 let audioCtx = null;
+let wheelNumbers = [];
+let pendingElimination = null;
 const drawHistory = [];
+
+function createShuffledNumbers(total) {
+    const arr = Array.from({ length: total }, (_, idx) => idx + 1);
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
 
 function getSliceColor(index) {
     // Golden-angle hue stepping gives all 350 slices rich, distinct colors with strong neighbor contrast
@@ -386,7 +406,7 @@ function drawWheel() {
     const outerRadius = size / 2 - 2;
     const sliceRadius = outerRadius - 24;
     const hubRadius = 64;
-    const sliceAngle = (2 * Math.PI) / TOTAL_SLICES;
+    const count = wheelNumbers.length;
 
     // Outer metallic bezel
     const bezelGrad = ctx.createRadialGradient(cx, cy, sliceRadius - 4, cx, cy, outerRadius);
@@ -406,33 +426,43 @@ function drawWheel() {
     ctx.lineWidth = 3;
     ctx.stroke();
 
-    // Draw all 350 slices
-    for (let i = 0; i < TOTAL_SLICES; i++) {
-        const startAngle = i * sliceAngle - Math.PI / 2;
-        const endAngle = startAngle + sliceAngle;
+    if (count > 0) {
+        const sliceAngle = (2 * Math.PI) / count;
+        const arcWidth = (2 * Math.PI * sliceRadius) / count;
+        const fontSize = Math.min(28, Math.max(10, Math.floor(arcWidth * 0.72)));
 
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, sliceRadius, startAngle, endAngle);
-        ctx.closePath();
-        ctx.fillStyle = getSliceColor(i);
-        ctx.fill();
+        for (let i = 0; i < count; i++) {
+            const startAngle = i * sliceAngle - Math.PI / 2;
+            const endAngle = startAngle + sliceAngle;
 
-        // Crisp subtle divider
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.24)";
-        ctx.lineWidth = 0.6;
-        ctx.stroke();
+            ctx.beginPath();
+            if (count > 1) {
+                ctx.moveTo(cx, cy);
+                ctx.arc(cx, cy, sliceRadius, startAngle, endAngle);
+                ctx.closePath();
+            } else {
+                ctx.arc(cx, cy, sliceRadius, 0, 2 * Math.PI);
+            }
+            ctx.fillStyle = getSliceColor(i);
+            ctx.fill();
 
-        // Radial slice number near outer rim
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(startAngle + sliceAngle / 2);
-        ctx.textAlign = "right";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 10px Arial, sans-serif";
-        ctx.fillText(String(i + 1), sliceRadius - 8, 0);
-        ctx.restore();
+            if (count > 1) {
+                ctx.strokeStyle = "rgba(15, 23, 42, 0.24)";
+                ctx.lineWidth = 0.6;
+                ctx.stroke();
+            }
+
+            // Radial slice number near outer rim
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(startAngle + sliceAngle / 2);
+            ctx.textAlign = "right";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#0f172a";
+            ctx.font = `bold ${fontSize}px Arial, sans-serif`;
+            ctx.fillText(String(wheelNumbers[i]), sliceRadius - 12, 0);
+            ctx.restore();
+        }
     }
 
     // Subtle radial depth vignette over slices
@@ -621,13 +651,19 @@ function launchConfetti() {
     requestAnimationFrame(frame);
 }
 
+function updateRemainingUI() {
+    const remaining = TOTAL_SLICES - drawHistory.length;
+    document.getElementById("remainingCount").textContent = String(remaining);
+}
+
 function updateHistory(luckyNumber) {
     drawHistory.unshift(luckyNumber);
-    if (drawHistory.length > 8) drawHistory.pop();
 
     const wrap = document.getElementById("historyWrap");
+    const title = document.getElementById("historyTitle");
     const list = document.getElementById("historyList");
     wrap.classList.add("visible");
+    title.textContent = `Eliminated Numbers (${drawHistory.length} / ${TOTAL_SLICES})`;
     list.innerHTML = "";
     drawHistory.forEach((num) => {
         const pill = document.createElement("span");
@@ -635,12 +671,47 @@ function updateHistory(luckyNumber) {
         pill.textContent = "#" + num;
         list.appendChild(pill);
     });
+    updateRemainingUI();
+}
+
+function redrawWheelAtZero(wheel) {
+    wheel.style.transition = "none";
+    currentRotation = 0;
+    wheel.style.transform = "rotate(0deg)";
+    drawWheel();
+    void wheel.offsetWidth;
+    wheel.style.transition = `transform ${SPIN_DURATION_MS}ms cubic-bezier(0.12, 0.72, 0.08, 1)`;
+}
+
+function resetWheel() {
+    if (isSpinning) return;
+
+    const wheel = document.getElementById("wheel");
+    const spinBtn = document.getElementById("spinBtn");
+    const resultCard = document.getElementById("resultCard");
+    const resultLabel = document.getElementById("resultLabel");
+    const resultBox = document.getElementById("result");
+    const historyWrap = document.getElementById("historyWrap");
+    const historyList = document.getElementById("historyList");
+
+    wheelNumbers = createShuffledNumbers(TOTAL_SLICES);
+    pendingElimination = null;
+    drawHistory.length = 0;
+    redrawWheelAtZero(wheel);
+
+    spinBtn.disabled = false;
+    spinBtn.textContent = "SPIN";
+    resultCard.classList.remove("has-winner");
+    resultLabel.textContent = "Ready to Draw";
+    resultBox.className = "placeholder";
+    resultBox.textContent = "Press SPIN to begin";
+    historyWrap.classList.remove("visible");
+    historyList.innerHTML = "";
+    updateRemainingUI();
 }
 
 function spinWheel() {
     if (isSpinning) return;
-
-    ensureAudio();
 
     const wheel = document.getElementById("wheel");
     const pointer = document.getElementById("pointer");
@@ -648,19 +719,36 @@ function spinWheel() {
     const resultLabel = document.getElementById("resultLabel");
     const resultBox = document.getElementById("result");
     const spinBtn = document.getElementById("spinBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    // Eliminate previous round's winner from the wheel before spinning the next round
+    if (pendingElimination !== null) {
+        wheelNumbers = wheelNumbers.filter((num) => num !== pendingElimination);
+        pendingElimination = null;
+        redrawWheelAtZero(wheel);
+    }
+
+    if (wheelNumbers.length === 0) {
+        spinBtn.disabled = true;
+        spinBtn.textContent = "ALL DRAWN";
+        return;
+    }
+
+    ensureAudio();
 
     isSpinning = true;
     spinBtn.disabled = true;
+    resetBtn.disabled = true;
     spinBtn.textContent = "SPINNING...";
     resultCard.classList.remove("has-winner");
     resultLabel.textContent = "Drawing Winner";
     resultBox.className = "placeholder";
     resultBox.textContent = "Good luck!";
 
-    // Generate random number 1–350
-    const luckyNumber = Math.floor(Math.random() * TOTAL_SLICES) + 1;
-    const luckyIndex = luckyNumber - 1;
-    const sliceDeg = 360 / TOTAL_SLICES;
+    // Pick a random remaining number from the shuffled wheel
+    const luckyIndex = Math.floor(Math.random() * wheelNumbers.length);
+    const luckyNumber = wheelNumbers[luckyIndex];
+    const sliceDeg = 360 / wheelNumbers.length;
 
     // Align the chosen slice under the top pointer (12 o'clock)
     const targetMod = (360 - ((luckyIndex + 0.5) * sliceDeg) % 360) % 360;
@@ -695,21 +783,35 @@ function spinWheel() {
     // Show result right as spin transition finishes
     setTimeout(() => {
         isSpinning = false;
-        spinBtn.disabled = false;
-        spinBtn.textContent = "SPIN";
+        resetBtn.disabled = false;
         pointer.classList.remove("tick");
 
+        pendingElimination = luckyNumber;
+        updateHistory(luckyNumber);
+
         resultCard.classList.add("has-winner");
-        resultLabel.textContent = "Winning Number";
+        resultLabel.textContent =
+            drawHistory.length >= TOTAL_SLICES
+                ? "Final Winning Number (All 350 Drawn)"
+                : "Winning Number (Eliminated Next Round)";
         resultBox.className = "";
         resultBox.textContent = "#" + luckyNumber;
 
-        updateHistory(luckyNumber);
+        if (drawHistory.length >= TOTAL_SLICES) {
+            spinBtn.disabled = true;
+            spinBtn.textContent = "ALL DRAWN";
+        } else {
+            spinBtn.disabled = false;
+            spinBtn.textContent = "SPIN";
+        }
+
         playWinChime();
         launchConfetti();
     }, SPIN_DURATION_MS);
 }
 
+wheelNumbers = createShuffledNumbers(TOTAL_SLICES);
+updateRemainingUI();
 drawWheel();
 </script>
 
