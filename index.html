@@ -1,92 +1,380 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lucky Draw Spin Wheel</title>
 <style>
-    body {
-        font-family: Arial, sans-serif;
-        text-align: center;
-        margin-top: 30px;
+    :root {
+        --bg-deep: #090d1a;
+        --bg-mid: #11182d;
+        --card-bg: rgba(20, 29, 53, 0.82);
+        --card-border: rgba(255, 255, 255, 0.12);
+        --gold-1: #fde68a;
+        --gold-2: #f59e0b;
+        --gold-3: #b45309;
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --accent: #ef4444;
     }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 28px 16px 48px;
+        font-family: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+        color: var(--text-main);
+        text-align: center;
+        background:
+            radial-gradient(circle at 50% 18%, rgba(245, 158, 11, 0.14), transparent 46%),
+            radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.10), transparent 60%),
+            linear-gradient(180deg, var(--bg-mid) 0%, var(--bg-deep) 100%);
+        overflow-x: hidden;
+    }
+
+    #confettiCanvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 50;
+    }
+
+    .app {
+        max-width: 1200px;
+        margin: 0 auto;
+        position: relative;
+        z-index: 1;
+    }
+
+    .header {
+        margin-bottom: 18px;
+    }
+
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.35);
+        color: var(--gold-1);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+    }
+
+    h1 {
+        margin: 0;
+        font-size: clamp(28px, 4vw, 44px);
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+    .subtitle {
+        margin: 8px 0 0;
+        font-size: 15px;
+        color: var(--text-muted);
+    }
+
+    .wheel-stage {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        margin: 26px auto 28px;
+    }
+
+    .wheel-glow {
+        position: absolute;
+        width: min(1100px, 94vw);
+        height: min(1100px, 94vw);
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(245, 158, 11, 0.22) 0%, rgba(56, 189, 248, 0.08) 55%, transparent 72%);
+        filter: blur(28px);
+        z-index: 0;
+        pointer-events: none;
+    }
+
     .wheel-container {
         position: relative;
-        width: min(1100px, 95vw);
-        height: min(1100px, 95vw);
-        margin: 20px auto;
+        width: min(1100px, 94vw);
+        height: min(1100px, 94vw);
+        border-radius: 50%;
+        box-shadow:
+            0 28px 70px rgba(0, 0, 0, 0.65),
+            0 0 0 1px rgba(255, 255, 255, 0.08);
+        z-index: 1;
     }
+
     #pointer {
         position: absolute;
-        top: -18px;
+        top: -22px;
         left: 50%;
         transform: translateX(-50%);
-        width: 0;
-        height: 0;
-        border-left: 18px solid transparent;
-        border-right: 18px solid transparent;
-        border-top: 34px solid #d63031;
-        z-index: 10;
-        filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+        width: 48px;
+        height: 58px;
+        z-index: 15;
+        filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+        transform-origin: 50% 14px;
+        transition: transform 0.06s ease-out;
     }
+
+    #pointer.tick {
+        transform: translateX(-50%) rotate(-12deg);
+    }
+
     #wheel {
         width: 100%;
         height: 100%;
         display: block;
         border-radius: 50%;
-        border: 12px solid #444;
-        box-sizing: border-box;
-        transition: transform 6s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+        transition: transform 9s cubic-bezier(0.12, 0.72, 0.08, 1);
+        will-change: transform;
     }
-    #result {
-        font-size: 60px;
-        margin-top: 24px;
-        font-weight: bold;
+
+    .controls {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 14px;
+        margin-top: 8px;
     }
-    button {
-        padding: 22px 64px;
+
+    #spinBtn {
+        position: relative;
+        padding: 22px 72px;
         font-size: 28px;
-        font-weight: bold;
-        border-radius: 10px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: #1f1300;
+        background: linear-gradient(180deg, #fde68a 0%, #f59e0b 55%, #d97706 100%);
+        border: 2px solid #fef3c7;
+        border-radius: 16px;
         cursor: pointer;
+        box-shadow:
+            0 12px 28px rgba(245, 158, 11, 0.35),
+            inset 0 2px 0 rgba(255, 255, 255, 0.65);
+        transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
     }
-    button:disabled {
-        opacity: 0.6;
+
+    #spinBtn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow:
+            0 16px 34px rgba(245, 158, 11, 0.48),
+            inset 0 2px 0 rgba(255, 255, 255, 0.75);
+        filter: brightness(1.04);
+    }
+
+    #spinBtn:active:not(:disabled) {
+        transform: translateY(1px);
+    }
+
+    #spinBtn:disabled {
+        opacity: 0.65;
         cursor: not-allowed;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .secondary-btn {
+        padding: 16px 22px;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--text-main);
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 14px;
+        cursor: pointer;
+        backdrop-filter: blur(8px);
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+        background: rgba(30, 41, 74, 0.95);
+        border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .result-card {
+        max-width: 560px;
+        margin: 28px auto 0;
+        padding: 22px 28px;
+        border-radius: 20px;
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        backdrop-filter: blur(12px);
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+        min-height: 126px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .result-card.has-winner {
+        border-color: rgba(251, 191, 36, 0.55);
+        box-shadow:
+            0 18px 45px rgba(0, 0, 0, 0.48),
+            0 0 32px rgba(245, 158, 11, 0.18);
+    }
+
+    .result-label {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 6px;
+    }
+
+    #result {
+        font-size: clamp(46px, 6vw, 72px);
+        font-weight: 900;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+    #result.placeholder {
+        font-size: 22px;
+        font-weight: 600;
+        background: none;
+        color: var(--text-muted);
+    }
+
+    .history-wrap {
+        max-width: 720px;
+        margin: 20px auto 0;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .history-wrap.visible {
+        display: flex;
+    }
+
+    .history-title {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+    }
+
+    .history-list {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .history-pill {
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        font-size: 14px;
+        font-weight: 700;
+        color: #e2e8f0;
+    }
+
+    .history-pill:first-child {
+        background: rgba(245, 158, 11, 0.16);
+        border-color: rgba(251, 191, 36, 0.45);
+        color: var(--gold-1);
     }
 </style>
 </head>
 <body>
 
-<h1>Lucky Draw Spin Wheel</h1>
+<canvas id="confettiCanvas"></canvas>
 
-<div class="wheel-container">
-    <div id="pointer"></div>
-    <canvas id="wheel"></canvas>
+<div class="app">
+    <div class="header">
+        <div class="badge">Official Lucky Draw &bull; 1 &ndash; 350</div>
+        <h1>Lucky Draw Spin Wheel</h1>
+        <p class="subtitle">Press SPIN to randomly draw a winning number from 1 to 350</p>
+    </div>
+
+    <div class="wheel-stage">
+        <div class="wheel-glow"></div>
+        <div class="wheel-container">
+            <svg id="pointer" viewBox="0 0 48 58" aria-hidden="true">
+                <defs>
+                    <linearGradient id="ptrGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#ff6b6b"/>
+                        <stop offset="55%" stop-color="#dc2626"/>
+                        <stop offset="100%" stop-color="#991b1b"/>
+                    </linearGradient>
+                    <linearGradient id="ptrRim" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#fef3c7"/>
+                        <stop offset="100%" stop-color="#d97706"/>
+                    </linearGradient>
+                </defs>
+                <path d="M24 56 L4 16 C2 10 8 2 24 2 C40 2 46 10 44 16 Z" fill="url(#ptrGrad)" stroke="url(#ptrRim)" stroke-width="3"/>
+                <circle cx="24" cy="14" r="5" fill="#fef3c7" stroke="#92400e" stroke-width="2"/>
+            </svg>
+            <canvas id="wheel"></canvas>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="spinBtn" onclick="spinWheel()">SPIN</button>
+        <button id="soundBtn" class="secondary-btn" type="button" onclick="toggleSound()">Sound: ON</button>
+    </div>
+
+    <div id="resultCard" class="result-card">
+        <div id="resultLabel" class="result-label">Ready to Draw</div>
+        <div id="result" class="placeholder">Press SPIN to begin</div>
+    </div>
+
+    <div id="historyWrap" class="history-wrap">
+        <div class="history-title">Recent Draws</div>
+        <div id="historyList" class="history-list"></div>
+    </div>
 </div>
-<br>
-<button id="spinBtn" onclick="spinWheel()">SPIN</button>
-
-<div id="result"></div>
 
 <script>
 const TOTAL_SLICES = 350;
-
-function getSliceColor(index) {
-    // Golden-angle hue stepping gives all 350 slices unique colors with strong neighbor contrast
-    const hue = (index * 137.507764) % 360;
-    const saturation = 72 + (index % 3) * 8; // 72%, 80%, 88%
-    const lightness = 64 + (index % 4) * 6;  // 64%, 70%, 76%, 82%
-    return `hsl(${hue.toFixed(2)}, ${saturation}%, ${lightness}%)`;
-}
+const SPIN_DURATION_MS = 9000;
+const PEG_COUNT = 70;
 
 let currentRotation = 0;
 let isSpinning = false;
+let soundEnabled = true;
+let audioCtx = null;
+const drawHistory = [];
+
+function getSliceColor(index) {
+    // Golden-angle hue stepping gives all 350 slices rich, distinct colors with strong neighbor contrast
+    const hue = (index * 137.507764) % 360;
+    const saturation = 72 + (index % 3) * 8; // 72%, 80%, 88%
+    const lightness = 62 + (index % 4) * 5;  // 62%, 67%, 72%, 77%
+    return `hsl(${hue.toFixed(2)}, ${saturation}%, ${lightness}%)`;
+}
 
 function drawWheel() {
     const canvas = document.getElementById("wheel");
-    const size = 1100;
-    const dpr = window.devicePixelRatio || 1;
+    const size = 1200;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = size * dpr;
     canvas.height = size * dpr;
 
@@ -95,58 +383,279 @@ function drawWheel() {
 
     const cx = size / 2;
     const cy = size / 2;
-    const radius = size / 2 - 2;
+    const outerRadius = size / 2 - 2;
+    const sliceRadius = outerRadius - 24;
+    const hubRadius = 64;
     const sliceAngle = (2 * Math.PI) / TOTAL_SLICES;
 
+    // Outer metallic bezel
+    const bezelGrad = ctx.createRadialGradient(cx, cy, sliceRadius - 4, cx, cy, outerRadius);
+    bezelGrad.addColorStop(0, "#1e293b");
+    bezelGrad.addColorStop(0.45, "#334155");
+    bezelGrad.addColorStop(0.85, "#0f172a");
+    bezelGrad.addColorStop(1, "#475569");
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerRadius, 0, 2 * Math.PI);
+    ctx.fillStyle = bezelGrad;
+    ctx.fill();
+
+    // Gold inner trim ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, sliceRadius + 2, 0, 2 * Math.PI);
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Draw all 350 slices
     for (let i = 0; i < TOTAL_SLICES; i++) {
         const startAngle = i * sliceAngle - Math.PI / 2;
         const endAngle = startAngle + sliceAngle;
 
-        // Draw slice
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.arc(cx, cy, sliceRadius, startAngle, endAngle);
         ctx.closePath();
         ctx.fillStyle = getSliceColor(i);
         ctx.fill();
 
-        // Thin divider line
-        ctx.strokeStyle = "rgba(0, 0, 0, 0.2)";
-        ctx.lineWidth = 0.5;
+        // Crisp subtle divider
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.24)";
+        ctx.lineWidth = 0.6;
         ctx.stroke();
 
-        // Draw slice number radially near the outer rim
+        // Radial slice number near outer rim
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(startAngle + sliceAngle / 2);
         ctx.textAlign = "right";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = "#2d3436";
+        ctx.fillStyle = "#0f172a";
         ctx.font = "bold 10px Arial, sans-serif";
-        ctx.fillText(String(i + 1), radius - 8, 0);
+        ctx.fillText(String(i + 1), sliceRadius - 8, 0);
         ctx.restore();
     }
 
-    // Center cap so converging lines stay neat
+    // Subtle radial depth vignette over slices
+    const vignette = ctx.createRadialGradient(cx, cy, hubRadius, cx, cy, sliceRadius);
+    vignette.addColorStop(0, "rgba(15, 23, 42, 0.25)");
+    vignette.addColorStop(0.25, "rgba(15, 23, 42, 0.03)");
+    vignette.addColorStop(0.88, "rgba(0, 0, 0, 0)");
+    vignette.addColorStop(1, "rgba(0, 0, 0, 0.16)");
     ctx.beginPath();
-    ctx.arc(cx, cy, 56, 0, 2 * Math.PI);
-    ctx.fillStyle = "#ffffff";
+    ctx.arc(cx, cy, sliceRadius, 0, 2 * Math.PI);
+    ctx.fillStyle = vignette;
     ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = "#444";
+
+    // Decorative metallic pegs on the outer bezel
+    const pegRadius = outerRadius - 12;
+    for (let p = 0; p < PEG_COUNT; p++) {
+        const angle = (p * 2 * Math.PI) / PEG_COUNT - Math.PI / 2;
+        const px = cx + Math.cos(angle) * pegRadius;
+        const py = cy + Math.sin(angle) * pegRadius;
+
+        const pegGrad = ctx.createRadialGradient(px - 1.5, py - 1.5, 0.5, px, py, 4.5);
+        pegGrad.addColorStop(0, "#fef3c7");
+        pegGrad.addColorStop(0.6, "#f59e0b");
+        pegGrad.addColorStop(1, "#78350f");
+
+        ctx.beginPath();
+        ctx.arc(px, py, 4.2, 0, 2 * Math.PI);
+        ctx.fillStyle = pegGrad;
+        ctx.fill();
+    }
+
+    // Center metallic hub
+    const hubOuter = ctx.createRadialGradient(cx - 12, cy - 12, 8, cx, cy, hubRadius);
+    hubOuter.addColorStop(0, "#fde68a");
+    hubOuter.addColorStop(0.55, "#d97706");
+    hubOuter.addColorStop(1, "#78350f");
+    ctx.beginPath();
+    ctx.arc(cx, cy, hubRadius, 0, 2 * Math.PI);
+    ctx.fillStyle = hubOuter;
+    ctx.fill();
+
+    const hubInner = ctx.createRadialGradient(cx - 8, cy - 10, 6, cx, cy, hubRadius - 10);
+    hubInner.addColorStop(0, "#334155");
+    hubInner.addColorStop(1, "#0f172a");
+    ctx.beginPath();
+    ctx.arc(cx, cy, hubRadius - 10, 0, 2 * Math.PI);
+    ctx.fillStyle = hubInner;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(254, 243, 199, 0.5)";
     ctx.stroke();
+
+    ctx.fillStyle = "#fde68a";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "800 18px Inter, Arial, sans-serif";
+    ctx.fillText("LUCKY", cx, cy - 8);
+    ctx.font = "700 13px Inter, Arial, sans-serif";
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("DRAW", cx, cy + 12);
+}
+
+function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+        }
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+}
+
+function playTick() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(950, now);
+    osc.frequency.exponentialRampToValueAtTime(280, now + 0.025);
+
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.03);
+}
+
+function playWinChime() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const now = ctx.currentTime;
+    notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + idx * 0.09;
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, start);
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.14, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.48);
+    });
+}
+
+function toggleSound() {
+    soundEnabled = !soundEnabled;
+    document.getElementById("soundBtn").textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+}
+
+function getCurrentAngleDeg(el) {
+    const transform = window.getComputedStyle(el).transform;
+    if (!transform || transform === "none") return 0;
+    const match = transform.match(/^matrix\(([^)]+)\)$/);
+    if (!match) return 0;
+    const values = match[1].split(",").map(Number);
+    const angle = Math.atan2(values[1], values[0]) * (180 / Math.PI);
+    return (angle + 360) % 360;
+}
+
+function launchConfetti() {
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ["#fde68a", "#f59e0b", "#ef4444", "#38bdf8", "#34d399", "#a78bfa"];
+    const particles = Array.from({ length: 130 }, () => ({
+        x: canvas.width * (0.25 + Math.random() * 0.5),
+        y: canvas.height * 0.45,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -Math.random() * 14 - 4,
+        size: 5 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.25,
+        alpha: 1
+    }));
+
+    function frame() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+
+        for (const p of particles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.36;
+            p.vx *= 0.99;
+            p.rot += p.vRot;
+            p.alpha -= 0.008;
+
+            if (p.alpha > 0 && p.y < canvas.height + 20) {
+                alive = true;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+                ctx.restore();
+            }
+        }
+
+        if (alive) {
+            requestAnimationFrame(frame);
+        } else {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    }
+
+    requestAnimationFrame(frame);
+}
+
+function updateHistory(luckyNumber) {
+    drawHistory.unshift(luckyNumber);
+    if (drawHistory.length > 8) drawHistory.pop();
+
+    const wrap = document.getElementById("historyWrap");
+    const list = document.getElementById("historyList");
+    wrap.classList.add("visible");
+    list.innerHTML = "";
+    drawHistory.forEach((num) => {
+        const pill = document.createElement("span");
+        pill.className = "history-pill";
+        pill.textContent = "#" + num;
+        list.appendChild(pill);
+    });
 }
 
 function spinWheel() {
     if (isSpinning) return;
 
+    ensureAudio();
+
     const wheel = document.getElementById("wheel");
+    const pointer = document.getElementById("pointer");
+    const resultCard = document.getElementById("resultCard");
+    const resultLabel = document.getElementById("resultLabel");
     const resultBox = document.getElementById("result");
     const spinBtn = document.getElementById("spinBtn");
 
     isSpinning = true;
     spinBtn.disabled = true;
-    resultBox.textContent = "";
+    spinBtn.textContent = "SPINNING...";
+    resultCard.classList.remove("has-winner");
+    resultLabel.textContent = "Drawing Winner";
+    resultBox.className = "placeholder";
+    resultBox.textContent = "Good luck!";
 
     // Generate random number 1–350
     const luckyNumber = Math.floor(Math.random() * TOTAL_SLICES) + 1;
@@ -161,12 +670,44 @@ function spinWheel() {
     currentRotation += 360 * 15 + delta;
     wheel.style.transform = `rotate(${currentRotation}deg)`;
 
-    // Show result after spin ends
+    // Track peg crossings for tactile pointer flicker & audio ticks
+    const pegStep = 360 / PEG_COUNT;
+    let lastPegBucket = Math.floor(getCurrentAngleDeg(wheel) / pegStep);
+    let lastTickTime = 0;
+
+    function trackTicks() {
+        if (!isSpinning) return;
+        const angle = getCurrentAngleDeg(wheel);
+        const bucket = Math.floor(angle / pegStep);
+        const now = performance.now();
+
+        if (bucket !== lastPegBucket && now - lastTickTime > 38) {
+            lastPegBucket = bucket;
+            lastTickTime = now;
+            playTick();
+            pointer.classList.add("tick");
+            setTimeout(() => pointer.classList.remove("tick"), 55);
+        }
+        requestAnimationFrame(trackTicks);
+    }
+    requestAnimationFrame(trackTicks);
+
+    // Show result right as spin transition finishes
     setTimeout(() => {
-        resultBox.textContent = "Lucky Number: " + luckyNumber;
         isSpinning = false;
         spinBtn.disabled = false;
-    }, 9000);
+        spinBtn.textContent = "SPIN";
+        pointer.classList.remove("tick");
+
+        resultCard.classList.add("has-winner");
+        resultLabel.textContent = "Winning Number";
+        resultBox.className = "";
+        resultBox.textContent = "#" + luckyNumber;
+
+        updateHistory(luckyNumber);
+        playWinChime();
+        launchConfetti();
+    }, SPIN_DURATION_MS);
 }
 
 drawWheel();
